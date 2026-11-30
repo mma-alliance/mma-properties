@@ -44,7 +44,7 @@
           <input
             id="lockPasswordInput"
             type="password"
-            placeholder="Enter password (e.g., MMA2026)"
+            placeholder="Enter portal password"
             class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
             required
           />
@@ -947,27 +947,30 @@
         saveVal(BACKEND_URL_KEY, backendUrl);
       }
 
+      if (!backendUrl) {
+        fb.textContent = 'Please enter your Apps Script Web App URL to verify the password.';
+        fb.className = 'text-xs rounded-lg px-3 py-2 border bg-rose-50 text-rose-700 border-rose-200';
+        return;
+      }
+
       teamPin = pinVal;
+      btn.textContent = 'Verifying...';
+      btn.disabled = true;
+      const status = await syncPortalData(false);
+      btn.textContent = 'Unlock MMA Portal';
+      btn.disabled = false;
 
-      if (backendUrl) {
-        btn.textContent = 'Verifying...';
-        btn.disabled = true;
-        const status = await syncPortalData(false);
-        btn.textContent = 'Unlock MMA Portal';
-        btn.disabled = false;
-
-        if (status === 'unauthorized') {
-          teamPin = '';
-          fb.textContent = 'Incorrect password. Access denied.';
-          fb.className = 'text-xs rounded-lg px-3 py-2 border bg-rose-50 text-rose-700 border-rose-200';
-          return;
-        }
-        if (status === false) {
-          teamPin = '';
-          fb.textContent = 'Could not reach Google Sheet. Check your Web App URL.';
-          fb.className = 'text-xs rounded-lg px-3 py-2 border bg-amber-50 text-amber-800 border-amber-200';
-          return;
-        }
+      if (status === 'unauthorized') {
+        teamPin = '';
+        fb.textContent = 'Incorrect password. Access denied.';
+        fb.className = 'text-xs rounded-lg px-3 py-2 border bg-rose-50 text-rose-700 border-rose-200';
+        return;
+      }
+      if (status !== true) {
+        teamPin = '';
+        fb.textContent = 'Could not reach Google Sheet. Check your Web App URL.';
+        fb.className = 'text-xs rounded-lg px-3 py-2 border bg-amber-50 text-amber-800 border-amber-200';
+        return;
       }
 
       saveVal(TEAM_PIN_KEY, teamPin);
@@ -1188,13 +1191,15 @@
     document.getElementById('downloadLeadsCsvBtn').addEventListener('click', exportLeadsCsv);
     document.getElementById('adminExportBtn').addEventListener('click', exportLeadsCsv);
 
-    // Init: Always start locked until password is verified
-    if (teamPin && (!backendUrl || backendUrl)) {
+    // Init: Always require both backendUrl and verified teamPin
+    if (teamPin && backendUrl) {
       syncPortalData(false).then((res) => {
-        if (res === 'unauthorized') {
-          showLockedPortal();
-        } else {
+        if (res === true) {
           showUnlockedPortal();
+        } else {
+          teamPin = '';
+          saveVal(TEAM_PIN_KEY, '');
+          showLockedPortal();
         }
       });
     } else {
